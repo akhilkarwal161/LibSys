@@ -1,10 +1,17 @@
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.test import override_settings
 from django.contrib.auth.models import User
 from Home.models import Books, Issued
 from playwright.sync_api import sync_playwright
 import os
 import time
 
+@override_settings(
+    STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+)
 class LibSysPlaywrightTests(StaticLiveServerTestCase):
     @classmethod
     def setUpClass(cls):
