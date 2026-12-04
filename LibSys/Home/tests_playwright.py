@@ -2,11 +2,14 @@ from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.contrib.auth.models import User
 from Home.models import Books, Issued
 from playwright.sync_api import sync_playwright
+import os
 import time
 
 class LibSysPlaywrightTests(StaticLiveServerTestCase):
     @classmethod
     def setUpClass(cls):
+        cls._prev_allow_async_unsafe = os.environ.get("DJANGO_ALLOW_ASYNC_UNSAFE")
+        os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
         super().setUpClass()
         cls.playwright = sync_playwright().start()
         # Launch browser in headless mode
@@ -14,9 +17,15 @@ class LibSysPlaywrightTests(StaticLiveServerTestCase):
 
     @classmethod
     def tearDownClass(cls):
-        cls.browser.close()
-        cls.playwright.stop()
-        super().tearDownClass()
+        try:
+            cls.browser.close()
+            cls.playwright.stop()
+            super().tearDownClass()
+        finally:
+            if cls._prev_allow_async_unsafe is None:
+                os.environ.pop("DJANGO_ALLOW_ASYNC_UNSAFE", None)
+            else:
+                os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = cls._prev_allow_async_unsafe
 
     def setUp(self):
         # Create a test superuser for testing
