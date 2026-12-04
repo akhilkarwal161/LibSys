@@ -35,12 +35,11 @@ WORKDIR /app/LibSys
 # For Cloud Run, you can set these in the console or with the gcloud CLI.
 # This Dockerfile includes them as defaults for demonstration.
 ENV DJANGO_DEBUG=False
-ENV ALLOWED_HOSTS=libsys-xvhbgr5zoq-as.a.run.app,*
-ENV CSRF_TRUSTED_ORIGINS=*
+ENV ALLOWED_HOSTS=libsys-xvhbgr5zoq-as.a.run.app
+ENV CSRF_TRUSTED_ORIGINS=https://libsys-xvhbgr5zoq-as.a.run.app
 
 # Replace with your production database URL from Cloud SQL
 # You should get this value from your GCP environment, not hard-code it.
-ENV DATABASE_URL=mysql://root:Mahesh@2018@34.38.41.15:3306/libsys_db	
 
 
 # Run collectstatic to gather all static files for WhiteNoise to serve
