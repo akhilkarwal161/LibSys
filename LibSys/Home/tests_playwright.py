@@ -89,10 +89,10 @@ class LibSysPlaywrightTests(StaticLiveServerTestCase):
         self.page.fill("input[name='author']", "QA Expert")
         self.page.fill("input[name='genre']", "Tech")
         self.page.fill("input[name='fine']", "15")
-        self.page.click("button[name='add_book']")
+        with self.page.expect_navigation():
+            self.page.click("button[name='add_book']")
         
         # Verify book added
-        time.sleep(1)
         self.page.goto(f"{self.live_server_url}/dashboard/")
         self.assertTrue(self.page.is_visible("text=Automation 101"))
         print("Success: New book created.")
@@ -102,10 +102,10 @@ class LibSysPlaywrightTests(StaticLiveServerTestCase):
         # Get checkout link
         book_id = Books.objects.get(book_name="Playwright Guide").pk
         self.page.goto(f"{self.live_server_url}/books/{book_id}/issue/")
-        self.page.click("button[type='submit']")
+        with self.page.expect_navigation():
+            self.page.click("button[type='submit']")
         
         # Verify checkout count changes on dashboard
-        time.sleep(1)
         self.page.goto(f"{self.live_server_url}/dashboard/")
         self.assertEqual(self.page.locator("table").first.locator("tr", has_text="Playwright Guide").locator("td").nth(2).inner_text().strip(), "4")
         print("Success: Book checked out; stock decremented correctly.")
@@ -114,10 +114,10 @@ class LibSysPlaywrightTests(StaticLiveServerTestCase):
         print("[Step 6] Returning the book...")
         issued_record = Issued.objects.get(book__book_name="Playwright Guide", user=self.user)
         self.page.goto(f"{self.live_server_url}/return_book/{issued_record.pk}/")
-        self.page.click("button[type='submit']")
+        with self.page.expect_navigation():
+            self.page.click("button[type='submit']")
         
         # Verify stock incremented
-        time.sleep(1)
         self.page.goto(f"{self.live_server_url}/dashboard/")
         self.assertEqual(self.page.locator("table").first.locator("tr", has_text="Playwright Guide").locator("td").nth(2).inner_text().strip(), "5")
         print("Success: Book returned; stock incremented correctly.")
