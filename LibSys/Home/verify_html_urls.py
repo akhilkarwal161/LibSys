@@ -46,7 +46,6 @@ def audit_html_files(valid_url_names):
     href_pattern = re.compile(r"href\s*=\s*['\"]([^'\"]+)['\"]")
     action_pattern = re.compile(r"action\s*=\s*['\"]([^'\"]+)['\"]")
     
-    report = []
     issues_found = 0
     
     print("\n" + "="*80)

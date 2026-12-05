@@ -1,17 +1,5 @@
 from django.db import models
-from django.db import connection
-from collections import deque
-from django.contrib import messages
 from django.contrib.auth.models import User
-from django.db import transaction
-import logging
-from typing import Optional
-
-def get_next_bid() -> str:
-    return '001'
-
-def get_next_issue_no() -> str:
-    return '001'
 
 class Books(models.Model):
 

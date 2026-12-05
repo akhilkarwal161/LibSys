@@ -1,7 +1,13 @@
-from django.urls import path, include
-from . import views
-from .views import *
+from django.urls import path
 
+from .views import (
+    BookCreate,
+    BookDetail,
+    BookList,
+    IssuedCreate,
+    IssuedDetail,
+    IssuedList,
+)
 
 urlpatterns = [
     path("book/create/",BookCreate.as_view(), name="Bookcreate"),

@@ -1,6 +1,5 @@
 /**
- * LibSys Service Worker - Aggressive Caching & Offline Capabilities
- * OOG BOOG! CAVEMAN SERVICE WORKER CACHE ALL THE DATA FOR INSTANT LOAD TIMES!
+ * LibSys Service Worker - Caching & Offline Support
  */
 const CACHE_NAME = 'libsys-cache-v2';
 const ASSETS_TO_CACHE = [
@@ -17,7 +16,6 @@ const ASSETS_TO_CACHE = [
 self.addEventListener('install', (event) => {
     event.waitUntil(
         caches.open(CACHE_NAME).then((cache) => {
-            console.log('[SW] OOG BOOG! Pre-caching core assets for LibSys!');
             return cache.addAll(ASSETS_TO_CACHE);
         })
     );
@@ -31,7 +29,6 @@ self.addEventListener('activate', (event) => {
             return Promise.all(
                 cacheNames.map((cache) => {
                     if (cache !== CACHE_NAME) {
-                        console.log('[SW] Cleaning up legacy cache:', cache);
                         return caches.delete(cache);
                     }
                 })
