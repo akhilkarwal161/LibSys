@@ -63,11 +63,13 @@ class LibSysPlaywrightTests(StaticLiveServerTestCase):
         self.page.goto(f"{self.live_server_url}/login/")
         self.page.fill("input[name='username']", "admin")
         self.page.fill("input[name='password']", "adminpassword")
-        self.page.click("input[type='submit'], button[type='submit']")
+        with self.page.expect_navigation():
+            self.page.click("input[type='submit'], button[type='submit']")
         
         # Verify redirect to dashboard
-        self.page.wait_for_load_state("networkidle")
-        print(f"Redirected to: {self.page.url}")
+        print(f"Redirected to: {self.page.url} (title: {self.page.title()})")
+        if "dashboard" not in self.page.url:
+            print("Page body:", self.page.inner_text("body")[:500])
         self.assertIn("dashboard", self.page.url)
 
         # Step 3: Verify book list matches database inventory
