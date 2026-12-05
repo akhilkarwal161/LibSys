@@ -67,6 +67,15 @@ section,h3 {
           box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.3); /* Add a subtle shadow */
           z-index: 1000; /* Ensure it's on top */
         }
+.overdue-badge {
+          display: inline-block;
+          padding: 2px 8px;
+          background-color: #c0392b;
+          color: #fff;
+          border-radius: 4px;
+          font-weight: bold;
+          font-size: 0.9em;
+        }
         
 
 </style>
@@ -80,10 +89,10 @@ section,h3 {
       <th>Issue No.</th>
       <th>Book Name</th>
       <th>length_of_possession</th>
-      <th>Fine</th>
-    
+      <th>Due Date</th>
+      <th>Fine Rate</th>
+      <th>Accrued Fine</th>
       <th>Note</th>
-     
     </tr>
   </thead>
   <tbody>
@@ -92,10 +101,18 @@ section,h3 {
         <td>{{ issued_book.Issue_No }}</td>
         <td>{{ issued_book.book.book_name }}</td>
         <td>{{ issued_book.create|timesince }}</td>
+        <td>{{ issued_book.due_date|date:"Y-m-d H:i" }}</td>
         <td>{{ issued_book.book.fine }}</td>
-        {%if issued_book.submit == False %}
-        <td>Not Returned</td>
-        {%endif%}
+        <td>{{ issued_book.accrued_fine }}</td>
+        <td>
+          {% if issued_book.submit %}
+            Returned
+          {% elif issued_book.is_overdue %}
+            <span class="overdue-badge">Overdue</span>
+          {% else %}
+            Not Returned
+          {% endif %}
+        </td>
       </tr>
     {% endfor %}
   </tbody>

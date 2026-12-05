@@ -67,6 +67,42 @@
             box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.3);
             z-index: 1000;
         }
+        .filter-form {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            margin: 15px 0;
+        }
+        .filter-form input[type="text"],
+        .filter-form select {
+            padding: 6px 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        .filter-form button {
+            padding: 6px 14px;
+            background-color: #336095;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .pagination {
+            margin: 15px 0;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+        .overdue-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            background-color: #c0392b;
+            color: #fff;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
     </style>
 </head>
 <body>
@@ -88,14 +124,30 @@
 
     
     <h3>Available Books</h3>
+    <form class="filter-form" method="get" action="{% url 'dashboard' %}">
+        <input type="text" name="q" value="{{ q }}" placeholder="Search by title or author">
+        <select name="genre">
+            <option value="">All Genres</option>
+            {% for g in genres %}
+                <option value="{{ g }}" {% if g == selected_genre %}selected{% endif %}>{{ g }}</option>
+            {% endfor %}
+        </select>
+        <label>
+            <input type="checkbox" name="available" value="1" {% if available_only %}checked{% endif %}>
+            Available only
+        </label>
+        <button type="submit">Filter</button>
+        <a href="{% url 'dashboard' %}">Reset</a>
+    </form>
     <table border>
         <thead>
             <tr>
                 <th>ID</th>
                 <th>Name</th>
                 <th>Available</th>
+                <th>Author</th>
+                <th>Genre</th>
                 <th>Actions</th>
-               
             </tr>
         </thead>
         <tbody>
@@ -104,6 +156,8 @@
                   <td>{{ book.Bid }}</td>
                   <td>{{ book.book_name }}</td>
                   <td>{{ book.available_quantity }}</td>
+                  <td>{{ book.author }}</td>
+                  <td>{{ book.genre }}</td>
                   <td>
                       {% if issued_books.book.bid == book.bid and issued_books.submit == False %}
                           Please return the book before issuing again.
@@ -112,11 +166,25 @@
                       {% endif %}
                   </td>
               </tr>
+          {% empty %}
+              <tr>
+                  <td colspan="6">No books found matching your criteria.</td>
+              </tr>
           {% endfor %}
       </tbody>
-    </table>    
+    </table>
 
-    
+    {% if page_obj.paginator.num_pages > 1 %}
+    <div class="pagination">
+        {% if page_obj.has_previous %}
+            <a href="?{% if querystring %}{{ querystring }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">Previous</a>
+        {% endif %}
+        <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}
+            <a href="?{% if querystring %}{{ querystring }}&amp;{% endif %}page={{ page_obj.next_page_number }}">Next</a>
+        {% endif %}
+    </div>
+    {% endif %}
 
   </div>
   <div>
@@ -128,24 +196,32 @@
                 <th>IssueNo</th>
                 <th>Book</th>
                 <th>Issued To</th>
-                <th>Time since Issue <br> (Max 10 days before Fine)</th>
+                <th>Time since Issue</th>
+                <th>Due Date</th>
                 <th>Status</th>
+                <th>Accrued Fine</th>
                 <th>Actions</th>
             </tr>
         </thead>
         <tbody>
             {% for issued_book in issued_books %}
                 {% if issued_book.user == request.user %}
-                    {%if issued_book.submit == False %}
+                    {% if issued_book.submit == False %}
                         <tr>
-                        
                             <td>{{ issued_book.Issue_No }}</td>
                             <td>{{ issued_book.book.book_name }}</td>
                             <td>{{ issued_book.user }}</td>
                             <td>{{ issued_book.create|timesince }} ago</td>
-                            <td>{% if issued_book.submit %}Returned{% else %}Not Returned{% endif %}</td>
-                            <td>{% if issued_book.submit %} {% else %}<a href="{% url 'return_book' pk=issued_book.pk %}">return</a>{% endif %}</td>
-                        
+                            <td>{{ issued_book.due_date|date:"Y-m-d H:i" }}</td>
+                            <td>
+                                {% if issued_book.is_overdue %}
+                                    <span class="overdue-badge">Overdue</span>
+                                {% else %}
+                                    Not Returned
+                                {% endif %}
+                            </td>
+                            <td>{{ issued_book.accrued_fine }}</td>
+                            <td><a href="{% url 'return_book' pk=issued_book.pk %}">return</a></td>
                         </tr>
                     {% endif %}
                 {% endif %}

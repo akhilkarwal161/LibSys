@@ -1,5 +1,9 @@
-from django.db import models
+from datetime import datetime, timedelta
+from typing import Optional
+
 from django.contrib.auth.models import User
+from django.db import models
+from django.utils import timezone
 
 class Books(models.Model):
 
@@ -33,6 +37,29 @@ class Issued(models.Model):
     def __str__(self) -> str:
         return self.book.book_name
 
+    @property
+    def due_date(self) -> Optional[datetime]:
+        if self.create is None:
+            return None
+        return self.create + timedelta(days=self.days)
+
+    @property
+    def is_overdue(self) -> bool:
+        due = self.due_date
+        if self.submit or due is None:
+            return False
+        return timezone.now() > due
+
+    @property
+    def accrued_fine(self) -> int:
+        due = self.due_date
+        if self.submit or due is None:
+            return 0
+        now = timezone.now()
+        if now <= due:
+            return 0
+        overdue_days = max(1, (now - due).days)
+        return overdue_days * self.book.fine
 
     class Meta:
         ordering = ['user']

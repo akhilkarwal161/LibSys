@@ -5,8 +5,9 @@ from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.auth.models import User
 from django.contrib.auth.views import LoginView, LogoutView
+from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, F, Q
 from django.http import HttpRequest, HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
@@ -44,15 +45,60 @@ class Registerpage(FormView):
         return super(Registerpage, self).form_valid(form)
 
 
+DASHBOARD_PAGE_SIZE = 20
+
+
+@login_required
 def dashboard(request: HttpRequest) -> HttpResponse:
-    books = Books.objects.annotate(
-        active_issues=Count('issued', filter=Q(issued__submit=False))
+    q = request.GET.get('q', '').strip()
+    genre = request.GET.get('genre', '').strip()
+    available = request.GET.get('available', '').strip()
+
+    books_qs = Books.objects.annotate(
+        active_issues=Count('issued', filter=Q(issued__submit=False)),
+        computed_available=F('quantity') - Count('issued', filter=Q(issued__submit=False)),
+    ).order_by('Bid')
+
+    if q:
+        books_qs = books_qs.filter(Q(book_name__icontains=q) | Q(author__icontains=q))
+    if genre:
+        books_qs = books_qs.filter(genre=genre)
+    if available == '1':
+        books_qs = books_qs.filter(computed_available__gt=0)
+
+    paginator = Paginator(books_qs, DASHBOARD_PAGE_SIZE)
+    page_obj = paginator.get_page(request.GET.get('page'))
+    for book in page_obj:
+        book.available_quantity = book.computed_available
+
+    query_params = request.GET.copy()
+    query_params.pop('page', None)
+    querystring = query_params.urlencode()
+
+    genres = list(
+        Books.objects.exclude(genre__isnull=True)
+        .exclude(genre='')
+        .values_list('genre', flat=True)
+        .distinct()
+        .order_by('genre')
     )
-    for book in books:
-        book.available_quantity = book.quantity - book.active_issues
 
     issued_books = Issued.objects.select_related('book', 'user').all()
-    return render(request, 'user/dashboard.html', {'books': books, 'issued_books': issued_books, 'available_books': books})
+    return render(
+        request,
+        'user/dashboard.html',
+        {
+            'books': page_obj,
+            'available_books': page_obj,
+            'page_obj': page_obj,
+            'issued_books': issued_books,
+            'q': q,
+            'selected_genre': genre,
+            'available_only': available == '1',
+            'genres': genres,
+            'querystring': querystring,
+        },
+    )
 
 
 def csrf_failure(request: HttpRequest, reason: str = "") -> HttpResponse:

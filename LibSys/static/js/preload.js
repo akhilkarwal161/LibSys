@@ -18,7 +18,7 @@ window.addEventListener("load", () => {
             const parsedUrl = new URL(url, window.location.href);
             if (parsedUrl.origin !== window.location.origin) return;
             const cleanUrl = parsedUrl.pathname + parsedUrl.search;
-            if (preloaded.has(cleanUrl) || cleanUrl.startsWith('#') || cleanUrl.startsWith('/logout') || cleanUrl.startsWith('/admin')) return;
+            if (preloaded.has(cleanUrl) || cleanUrl.startsWith('#') || cleanUrl.startsWith('/logout') || cleanUrl.startsWith('/login') || cleanUrl.startsWith('/users/') || cleanUrl.startsWith('/register') || cleanUrl.startsWith('/admin')) return;
 
             preloaded.add(cleanUrl);
             const link = document.createElement('link');

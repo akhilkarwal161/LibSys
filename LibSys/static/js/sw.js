@@ -47,6 +47,8 @@ self.addEventListener('fetch', (event) => {
     if (request.method !== 'GET' || 
         url.pathname.startsWith('/admin') || 
         url.pathname.startsWith('/api') || 
+        url.pathname.startsWith('/login') ||
+        url.pathname.startsWith('/logout') ||
         url.pathname.startsWith('/users') ||
         url.pathname.startsWith('/register') || 
         url.pathname.startsWith('/dashboard') ||

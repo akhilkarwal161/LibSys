@@ -43,9 +43,10 @@ class IssuedCreate(generics.ListCreateAPIView):
 
     def get_queryset(self):
         user = self.request.user
+        qs = Issued.objects.select_related('book')
         if user.is_staff or user.is_superuser:
-            return Issued.objects.all()
-        return Issued.objects.filter(user=user)
+            return qs.all()
+        return qs.filter(user=user)
 
     def perform_create(self, serializer):
         user = self.request.user
@@ -62,9 +63,10 @@ class IssuedDetail(generics.RetrieveUpdateDestroyAPIView):
 
     def get_queryset(self):
         user = self.request.user
+        qs = Issued.objects.select_related('book')
         if user.is_staff or user.is_superuser:
-            return Issued.objects.all()
-        return Issued.objects.filter(user=user)
+            return qs.all()
+        return qs.filter(user=user)
 
 
 class IssuedList(generics.ListAPIView):
@@ -79,6 +81,7 @@ class IssuedList(generics.ListAPIView):
 
     def get_queryset(self):
         user = self.request.user
+        qs = Issued.objects.select_related('book')
         if user.is_staff or user.is_superuser:
-            return Issued.objects.all()
-        return Issued.objects.filter(user=user)
+            return qs.all()
+        return qs.filter(user=user)
