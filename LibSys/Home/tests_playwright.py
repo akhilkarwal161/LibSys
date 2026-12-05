@@ -1,12 +1,22 @@
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.test import override_settings
 from django.contrib.auth.models import User
 from Home.models import Books, Issued
 from playwright.sync_api import sync_playwright
+import os
 import time
 
+@override_settings(
+    STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+)
 class LibSysPlaywrightTests(StaticLiveServerTestCase):
     @classmethod
     def setUpClass(cls):
+        cls._prev_allow_async_unsafe = os.environ.get("DJANGO_ALLOW_ASYNC_UNSAFE")
+        os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
         super().setUpClass()
         cls.playwright = sync_playwright().start()
         # Launch browser in headless mode
@@ -14,9 +24,15 @@ class LibSysPlaywrightTests(StaticLiveServerTestCase):
 
     @classmethod
     def tearDownClass(cls):
-        cls.browser.close()
-        cls.playwright.stop()
-        super().tearDownClass()
+        try:
+            cls.browser.close()
+            cls.playwright.stop()
+            super().tearDownClass()
+        finally:
+            if cls._prev_allow_async_unsafe is None:
+                os.environ.pop("DJANGO_ALLOW_ASYNC_UNSAFE", None)
+            else:
+                os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = cls._prev_allow_async_unsafe
 
     def setUp(self):
         # Create a test superuser for testing
@@ -47,7 +63,7 @@ class LibSysPlaywrightTests(StaticLiveServerTestCase):
         self.page.goto(f"{self.live_server_url}/login/")
         self.page.fill("input[name='username']", "admin")
         self.page.fill("input[name='password']", "adminpassword")
-        self.page.click("button[type='submit']")
+        self.page.click("input[type='submit'], button[type='submit']")
         
         # Verify redirect to dashboard
         time.sleep(1) # Wait for page reload
@@ -58,7 +74,7 @@ class LibSysPlaywrightTests(StaticLiveServerTestCase):
         print("[Step 3] Verifying book inventory on Dashboard...")
         self.page.wait_for_selector("text=Playwright Guide")
         self.assertTrue(self.page.is_visible("text=Playwright Guide"))
-        self.assertTrue(self.page.is_visible("text=Available: 5"))
+        self.assertEqual(self.page.locator("tr", has_text="Playwright Guide").locator("td").nth(2).inner_text().strip(), "5")
 
         # Step 4: Add a new book (Superuser function)
         print("[Step 4] Superuser adding a new book...")
@@ -86,7 +102,7 @@ class LibSysPlaywrightTests(StaticLiveServerTestCase):
         # Verify checkout count changes on dashboard
         time.sleep(1)
         self.page.goto(f"{self.live_server_url}/dashboard/")
-        self.assertTrue(self.page.is_visible("text=Available: 4"))
+        self.assertEqual(self.page.locator("tr", has_text="Playwright Guide").locator("td").nth(2).inner_text().strip(), "4")
         print("Success: Book checked out; stock decremented correctly.")
 
         # Step 6: Return the book
@@ -98,13 +114,18 @@ class LibSysPlaywrightTests(StaticLiveServerTestCase):
         # Verify stock incremented
         time.sleep(1)
         self.page.goto(f"{self.live_server_url}/dashboard/")
-        self.assertTrue(self.page.is_visible("text=Available: 5"))
+        self.assertEqual(self.page.locator("tr", has_text="Playwright Guide").locator("td").nth(2).inner_text().strip(), "5")
         print("Success: Book returned; stock incremented correctly.")
 
-        # Step 7: Logout
+        # Step 7: Logout (Django 5 LogoutView requires POST with CSRF token)
         print("[Step 7] Logging out...")
-        self.page.goto(f"{self.live_server_url}/logout/")
-        time.sleep(1)
+        csrf_cookie = next((c["value"] for c in self.page.context.cookies() if c["name"] == "csrftoken"), "")
+        resp = self.page.request.post(
+            f"{self.live_server_url}/logout/",
+            headers={"X-CSRFToken": csrf_cookie, "Referer": f"{self.live_server_url}/dashboard/"},
+        )
+        self.assertIn(resp.status, (200, 302))
+        self.page.goto(f"{self.live_server_url}/dashboard/")
         self.assertIn("login", self.page.url)
         print("Success: Logged out cleanly.")
         print("--- All Playwright End-to-End Tests Succeeded! ---")

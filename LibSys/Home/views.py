@@ -2,25 +2,30 @@ from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.auth.models import User
 from django.contrib.auth.views import LoginView, LogoutView
 from django.db import transaction
 from django.db.models import Count, Q
-from django.http import HttpRequest, HttpResponse
-from django.shortcuts import redirect, render
+from django.http import HttpRequest, HttpResponse, HttpResponseForbidden
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.views.generic import FormView
 from django.views.generic.edit import UpdateView
 
 from .models import Books, Issued
+
+
 def Home(request):
     return render(request, 'home.html')
+
 
 class CustomLoginView(LoginView):
     success_url = reverse_lazy('dashboard')
     template_name = 'auth/login.html'
     fields = '__all__'
     redirect_authenticated_user = True
+
 
 class CustomlogoutView(LogoutView):
     success_url = reverse_lazy('login')
@@ -38,13 +43,14 @@ class Registerpage(FormView):
             login(self.request, user)
         return super(Registerpage, self).form_valid(form)
 
+
 def dashboard(request: HttpRequest) -> HttpResponse:
     books = Books.objects.annotate(
         active_issues=Count('issued', filter=Q(issued__submit=False))
     )
     for book in books:
         book.available_quantity = book.quantity - book.active_issues
-        
+
     issued_books = Issued.objects.select_related('book', 'user').all()
     return render(request, 'user/dashboard.html', {'books': books, 'issued_books': issued_books, 'available_books': books})
 
@@ -52,8 +58,10 @@ def dashboard(request: HttpRequest) -> HttpResponse:
 def csrf_failure(request: HttpRequest, reason: str = "") -> HttpResponse:
     return render(request, 'home.html', {'reason': reason})
 
+
 def is_superuser(user: User) -> bool:
     return user.is_superuser
+
 
 @login_required
 @user_passes_test(is_superuser)
@@ -96,7 +104,7 @@ def manage_books(request: HttpRequest) -> HttpResponse:
 
     message = request.session.get('message')
     if message:
-        del request.session['message'] 
+        del request.session['message']
 
     selected_book = request.GET.get('book', 'all')
     selected_user = request.GET.get('user', 'all')
@@ -109,20 +117,25 @@ def manage_books(request: HttpRequest) -> HttpResponse:
         issued_books = issued_books.filter(user=selected_user)
 
     return render(request, 'user/manage_books.html', {
-        'books': books, 
-        'issued_books': issued_books, 
+        'books': books,
+        'issued_books': issued_books,
         'available_books': books,
-        'all_books': Books.objects.all(), 
-        'all_users': User.objects.all()
+        'all_books': Books.objects.all(),
+        'all_users': User.objects.all(),
     })
 
-class BookUpdateView(UpdateView):
+
+class BookUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
     model = Books
     fields = ['book_name', 'quantity', 'author', 'genre', 'fine']
     template_name = 'user/edit_book.html'
 
+    def test_func(self) -> bool:
+        return bool(self.request.user.is_superuser or self.request.user.is_staff)
+
     def get_success_url(self) -> str:
         return reverse('manage_books')
+
 
 @login_required
 @transaction.atomic
@@ -142,7 +155,8 @@ def BookIssue(request: HttpRequest, pk: int) -> HttpResponse:
             messages.error(request, "Book not available to issue")
             return redirect('dashboard')
 
-    return render(request, 'user/issue_book.html', {'book': book, 'available_quantity': available_quantity})  
+    return render(request, 'user/issue_book.html', {'book': book, 'available_quantity': available_quantity})
+
 
 def All_Books(request: HttpRequest) -> HttpResponse:
     selected_book = request.GET.get('book', 'all')
@@ -156,17 +170,24 @@ def All_Books(request: HttpRequest) -> HttpResponse:
         issued_books = issued_books.filter(user=selected_user)
 
     context = {'issued_books': issued_books, 'all_books': Books.objects.all(), 'all_users': User.objects.all()}
-    return render(request, 'user/manage_books.html', context) 
+    return render(request, 'user/manage_books.html', context)
+
 
 @login_required
 def issued_books(request: HttpRequest) -> HttpResponse:
     issued_books = Issued.objects.select_related('book').filter(user=request.user)
-    return render(request, 'user/issued_books.html', {'issued_books': issued_books})    
+    return render(request, 'user/issued_books.html', {'issued_books': issued_books})
+
 
 @login_required
 @transaction.atomic
 def BookReturn(request: HttpRequest, pk: int) -> HttpResponse:
-    issued_book = Issued.objects.select_for_update().select_related('book').get(pk=pk)
+    issued_book = get_object_or_404(
+        Issued.objects.select_for_update().select_related('book'),
+        pk=pk,
+    )
+    if issued_book.user != request.user and not (request.user.is_superuser or request.user.is_staff):
+        return HttpResponseForbidden("You do not have permission to return this book.")
 
     if request.method == 'POST':
         if not issued_book.submit:
@@ -182,21 +203,21 @@ def BookReturn(request: HttpRequest, pk: int) -> HttpResponse:
         return redirect('dashboard')
 
     active_issues = Issued.objects.filter(book=issued_book.book, submit=False).count()
-    available_quantity = issued_book.book.quantity - active_issues 
+    available_quantity = issued_book.book.quantity - active_issues
 
     context = {'issued_book': issued_book, 'available_quantity': available_quantity}
     return render(request, 'user/return_book.html', context)
+
 
 def stock(request):
     books = Books.objects.all()
     return render(request, 'etc/books.html', {'books': books})
 
+
 def members(request):
     users = User.objects.all()
     return render(request, 'etc/members.html', {'users': users})
 
+
 def contacts(request):
     return render(request, 'etc/contacts.html')
-
-
-
