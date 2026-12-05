@@ -66,7 +66,7 @@ class LibSysPlaywrightTests(StaticLiveServerTestCase):
         self.page.click("input[type='submit'], button[type='submit']")
         
         # Verify redirect to dashboard
-        time.sleep(1) # Wait for page reload
+        self.page.wait_for_load_state("networkidle")
         print(f"Redirected to: {self.page.url}")
         self.assertIn("dashboard", self.page.url)
 
