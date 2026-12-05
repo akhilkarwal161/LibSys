@@ -76,7 +76,7 @@ class LibSysPlaywrightTests(StaticLiveServerTestCase):
         print("[Step 3] Verifying book inventory on Dashboard...")
         self.page.wait_for_selector("text=Playwright Guide")
         self.assertTrue(self.page.is_visible("text=Playwright Guide"))
-        self.assertEqual(self.page.locator("tr", has_text="Playwright Guide").locator("td").nth(2).inner_text().strip(), "5")
+        self.assertEqual(self.page.locator("table").first.locator("tr", has_text="Playwright Guide").locator("td").nth(2).inner_text().strip(), "5")
 
         # Step 4: Add a new book (Superuser function)
         print("[Step 4] Superuser adding a new book...")
@@ -104,7 +104,7 @@ class LibSysPlaywrightTests(StaticLiveServerTestCase):
         # Verify checkout count changes on dashboard
         time.sleep(1)
         self.page.goto(f"{self.live_server_url}/dashboard/")
-        self.assertEqual(self.page.locator("tr", has_text="Playwright Guide").locator("td").nth(2).inner_text().strip(), "4")
+        self.assertEqual(self.page.locator("table").first.locator("tr", has_text="Playwright Guide").locator("td").nth(2).inner_text().strip(), "4")
         print("Success: Book checked out; stock decremented correctly.")
 
         # Step 6: Return the book
@@ -116,7 +116,7 @@ class LibSysPlaywrightTests(StaticLiveServerTestCase):
         # Verify stock incremented
         time.sleep(1)
         self.page.goto(f"{self.live_server_url}/dashboard/")
-        self.assertEqual(self.page.locator("tr", has_text="Playwright Guide").locator("td").nth(2).inner_text().strip(), "5")
+        self.assertEqual(self.page.locator("table").first.locator("tr", has_text="Playwright Guide").locator("td").nth(2).inner_text().strip(), "5")
         print("Success: Book returned; stock incremented correctly.")
 
         # Step 7: Logout (Django 5 LogoutView requires POST with CSRF token)
