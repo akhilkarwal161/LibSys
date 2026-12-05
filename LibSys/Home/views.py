@@ -1,5 +1,5 @@
 from codecs import lookup
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
 from django.views.generic import FormView, View
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth import login, logout
@@ -7,7 +7,7 @@ from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import reverse
 from django.views.generic import TemplateView
 from django.forms.models import BaseModelForm
-from django.http import HttpRequest, HttpResponse, request
+from django.http import HttpRequest, HttpResponse, HttpResponseForbidden, request
 from django.views.generic.list import ListView
 from django.views.generic.detail import DetailView
 from django.views.generic.edit import CreateView, UpdateView, DeleteView, FormView
@@ -15,6 +15,7 @@ from django.urls import reverse_lazy
 from .models import *
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from rest_framework import generics
 from .api.serializers import *
 from rest_framework.response import Response
@@ -128,10 +129,13 @@ def manage_books(request: HttpRequest) -> HttpResponse:
         'all_users': User.objects.all()
     })
 
-class BookUpdateView(UpdateView):
+class BookUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
     model = Books
     fields = ['book_name', 'quantity', 'author', 'genre', 'fine']
     template_name = 'user/edit_book.html'
+
+    def test_func(self) -> bool:
+        return bool(self.request.user.is_superuser or self.request.user.is_staff)
 
     def get_success_url(self) -> str:
         return reverse('manage_books')
@@ -178,7 +182,12 @@ def issued_books(request: HttpRequest) -> HttpResponse:
 @login_required
 @transaction.atomic
 def BookReturn(request: HttpRequest, pk: int) -> HttpResponse:
-    issued_book = Issued.objects.select_for_update().select_related('book').get(pk=pk)
+    issued_book = get_object_or_404(
+        Issued.objects.select_for_update().select_related('book'),
+        pk=pk,
+    )
+    if issued_book.user != request.user and not (request.user.is_superuser or request.user.is_staff):
+        return HttpResponseForbidden("You do not have permission to return this book.")
 
     if request.method == 'POST':
         if not issued_book.submit:
