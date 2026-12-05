@@ -7,10 +7,11 @@ import os
 import time
 
 @override_settings(
+    CACHES={"default": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"}},
     STORAGES={
         "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
         "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
-    }
+    },
 )
 class LibSysPlaywrightTests(StaticLiveServerTestCase):
     @classmethod
@@ -44,10 +45,12 @@ class LibSysPlaywrightTests(StaticLiveServerTestCase):
             genre="Educational",
             fine=20
         )
-        self.page = self.browser.new_page()
+        self.context = self.browser.new_context(service_workers="block")
+        self.context.route("**/preload.js*", lambda route: route.abort())
+        self.page = self.context.new_page()
 
     def tearDown(self):
-        self.page.close()
+        self.context.close()
 
     def test_full_user_flow(self):
         print("\n--- Starting Playwright End-to-End Test Execution ---")
@@ -63,18 +66,20 @@ class LibSysPlaywrightTests(StaticLiveServerTestCase):
         self.page.goto(f"{self.live_server_url}/login/")
         self.page.fill("input[name='username']", "admin")
         self.page.fill("input[name='password']", "adminpassword")
-        self.page.click("input[type='submit'], button[type='submit']")
+        with self.page.expect_navigation():
+            self.page.click("input[type='submit'], button[type='submit']")
         
         # Verify redirect to dashboard
-        time.sleep(1) # Wait for page reload
-        print(f"Redirected to: {self.page.url}")
+        print(f"Redirected to: {self.page.url} (title: {self.page.title()})")
+        if "dashboard" not in self.page.url:
+            print("Page body:", self.page.inner_text("body")[:500])
         self.assertIn("dashboard", self.page.url)
 
         # Step 3: Verify book list matches database inventory
         print("[Step 3] Verifying book inventory on Dashboard...")
         self.page.wait_for_selector("text=Playwright Guide")
         self.assertTrue(self.page.is_visible("text=Playwright Guide"))
-        self.assertEqual(self.page.locator("tr", has_text="Playwright Guide").locator("td").nth(2).inner_text().strip(), "5")
+        self.assertEqual(self.page.locator("table").first.locator("tr", has_text="Playwright Guide").locator("td").nth(2).inner_text().strip(), "5")
 
         # Step 4: Add a new book (Superuser function)
         print("[Step 4] Superuser adding a new book...")
@@ -84,10 +89,10 @@ class LibSysPlaywrightTests(StaticLiveServerTestCase):
         self.page.fill("input[name='author']", "QA Expert")
         self.page.fill("input[name='genre']", "Tech")
         self.page.fill("input[name='fine']", "15")
-        self.page.click("button[name='add_book']")
+        with self.page.expect_navigation():
+            self.page.click("button[name='add_book']")
         
         # Verify book added
-        time.sleep(1)
         self.page.goto(f"{self.live_server_url}/dashboard/")
         self.assertTrue(self.page.is_visible("text=Automation 101"))
         print("Success: New book created.")
@@ -97,24 +102,24 @@ class LibSysPlaywrightTests(StaticLiveServerTestCase):
         # Get checkout link
         book_id = Books.objects.get(book_name="Playwright Guide").pk
         self.page.goto(f"{self.live_server_url}/books/{book_id}/issue/")
-        self.page.click("button[type='submit']")
+        with self.page.expect_navigation():
+            self.page.click("button[type='submit']")
         
         # Verify checkout count changes on dashboard
-        time.sleep(1)
         self.page.goto(f"{self.live_server_url}/dashboard/")
-        self.assertEqual(self.page.locator("tr", has_text="Playwright Guide").locator("td").nth(2).inner_text().strip(), "4")
+        self.assertEqual(self.page.locator("table").first.locator("tr", has_text="Playwright Guide").locator("td").nth(2).inner_text().strip(), "4")
         print("Success: Book checked out; stock decremented correctly.")
 
         # Step 6: Return the book
         print("[Step 6] Returning the book...")
         issued_record = Issued.objects.get(book__book_name="Playwright Guide", user=self.user)
         self.page.goto(f"{self.live_server_url}/return_book/{issued_record.pk}/")
-        self.page.click("button[type='submit']")
+        with self.page.expect_navigation():
+            self.page.click("button[type='submit']")
         
         # Verify stock incremented
-        time.sleep(1)
         self.page.goto(f"{self.live_server_url}/dashboard/")
-        self.assertEqual(self.page.locator("tr", has_text="Playwright Guide").locator("td").nth(2).inner_text().strip(), "5")
+        self.assertEqual(self.page.locator("table").first.locator("tr", has_text="Playwright Guide").locator("td").nth(2).inner_text().strip(), "5")
         print("Success: Book returned; stock incremented correctly.")
 
         # Step 7: Logout (Django 5 LogoutView requires POST with CSRF token)

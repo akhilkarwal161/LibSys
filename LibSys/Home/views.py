@@ -44,6 +44,7 @@ class Registerpage(FormView):
         return super(Registerpage, self).form_valid(form)
 
 
+@login_required
 def dashboard(request: HttpRequest) -> HttpResponse:
     books = Books.objects.annotate(
         active_issues=Count('issued', filter=Q(issued__submit=False))

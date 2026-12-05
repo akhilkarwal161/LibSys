@@ -129,7 +129,7 @@
   <div class="login-box">
       <h1>login page</h1>
   
-      <form action="{% url 'login' %}" method="post">
+      <form method="post">
           {%csrf_token%}
   
           {{form.as_p}}
