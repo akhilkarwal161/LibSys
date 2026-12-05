@@ -3,13 +3,14 @@ from datetime import timedelta
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.test import TestCase, override_settings
-from django.urls import reverse
+from django.urls import resolve, reverse
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from Home.api.serializers import IssuedListSerializer, IssuedSerializer
 from Home.models import Books, Issued
+from Home.views import CustomLoginView, CustomlogoutView
 
 
 class LibrarySystemTestCase(TestCase):
@@ -309,5 +310,72 @@ class LibraryAPITestCase(APITestCase):
         self.assertTrue(detail_resp.data['is_overdue'])
         self.assertEqual(detail_resp.data['accrued_fine'], 2 * self.book.fine)
         self.assertIn('due_date', detail_resp.data)
+
+
+@override_settings(
+    CACHES={"default": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"}},
+    STORAGES={
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    },
+)
+class AuthRoutingTestCase(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="auth_reader", password="readerpassword")
+
+    def test_login_and_logout_urls_resolve_to_home_views(self):
+        self.assertEqual(reverse('login'), '/login/')
+        self.assertEqual(reverse('logout'), '/logout/')
+        self.assertEqual(resolve('/login/').func.view_class, CustomLoginView)
+        self.assertEqual(resolve('/logout/').func.view_class, CustomlogoutView)
+        self.assertEqual(reverse('auth:login'), '/users/login/')
+        self.assertEqual(reverse('auth:logout'), '/users/logout/')
+
+    def test_login_page_form_action_points_to_login_route(self):
+        response = self.client.get(reverse('login'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'action="/login/"')
+        self.assertNotContains(response, 'action="/users/login/"')
+
+    def test_login_redirects_to_dashboard_and_logout_protects_dashboard(self):
+        unauth_resp = self.client.get(reverse('dashboard'))
+        self.assertRedirects(unauth_resp, f"{reverse('login')}?next={reverse('dashboard')}")
+
+        login_resp = self.client.post(
+            reverse('login'),
+            {'username': 'auth_reader', 'password': 'readerpassword'},
+        )
+        self.assertRedirects(login_resp, reverse('dashboard'))
+
+        dash_resp = self.client.get(reverse('dashboard'))
+        self.assertEqual(dash_resp.status_code, 200)
+
+        logout_resp = self.client.post(reverse('logout'))
+        self.assertRedirects(logout_resp, reverse('login'))
+
+        post_logout_resp = self.client.get(reverse('dashboard'))
+        self.assertRedirects(post_logout_resp, f"{reverse('login')}?next={reverse('dashboard')}")
+
+    def test_csrf_enforced_login_and_logout_flow(self):
+        csrf_client = self.client_class(enforce_csrf_checks=True)
+        get_login = csrf_client.get(reverse('login'))
+        self.assertEqual(get_login.status_code, 200)
+        csrf_token = get_login.cookies['csrftoken'].value
+
+        post_login = csrf_client.post(
+            reverse('login'),
+            {
+                'username': 'auth_reader',
+                'password': 'readerpassword',
+                'csrfmiddlewaretoken': csrf_token,
+            },
+        )
+        self.assertRedirects(post_login, reverse('dashboard'))
+
+        post_logout = csrf_client.post(
+            reverse('logout'),
+            HTTP_X_CSRFTOKEN=csrf_client.cookies['csrftoken'].value,
+        )
+        self.assertRedirects(post_logout, reverse('login'))
 
 

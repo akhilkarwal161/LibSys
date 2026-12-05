@@ -48,6 +48,7 @@ class Registerpage(FormView):
 DASHBOARD_PAGE_SIZE = 20
 
 
+@login_required
 def dashboard(request: HttpRequest) -> HttpResponse:
     q = request.GET.get('q', '').strip()
     genre = request.GET.get('genre', '').strip()
