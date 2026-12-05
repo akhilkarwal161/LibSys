@@ -57,7 +57,6 @@ def dashboard(request: HttpRequest) -> HttpResponse:
 
 
 def csrf_failure(request: HttpRequest, reason: str = "") -> HttpResponse:
-    print(f"[CSRF_FAILURE] reason={reason!r} origin={request.META.get('HTTP_ORIGIN')!r} host={request.get_host()!r}")
     return render(request, 'home.html', {'reason': reason})
 
 

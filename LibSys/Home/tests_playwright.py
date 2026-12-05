@@ -7,10 +7,11 @@ import os
 import time
 
 @override_settings(
+    CACHES={"default": {"BACKEND": "django.core.cache.backends.dummy.DummyCache"}},
     STORAGES={
         "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
         "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
-    }
+    },
 )
 class LibSysPlaywrightTests(StaticLiveServerTestCase):
     @classmethod
