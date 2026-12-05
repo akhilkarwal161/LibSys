@@ -44,10 +44,11 @@ class LibSysPlaywrightTests(StaticLiveServerTestCase):
             genre="Educational",
             fine=20
         )
-        self.page = self.browser.new_page()
+        self.context = self.browser.new_context(service_workers="block")
+        self.page = self.context.new_page()
 
     def tearDown(self):
-        self.page.close()
+        self.context.close()
 
     def test_full_user_flow(self):
         print("\n--- Starting Playwright End-to-End Test Execution ---")
