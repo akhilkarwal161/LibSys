@@ -12,9 +12,14 @@ class BookListSerializer(serializers.ModelSerializer):
         fields = '__all__'
 
 class IssuedSerializer(serializers.ModelSerializer):
+    due_date = serializers.DateTimeField(read_only=True)
+    is_overdue = serializers.BooleanField(read_only=True)
+    accrued_fine = serializers.IntegerField(read_only=True)
+
     class Meta:
-        model = Issued  
-        fields = ('user', 'book', 'days')
+        model = Issued
+        fields = ('user', 'book', 'days', 'due_date', 'is_overdue', 'accrued_fine')
+        read_only_fields = ('due_date', 'is_overdue', 'accrued_fine')
 
     def validate(self, attrs):
         book = attrs.get('book')
@@ -33,7 +38,12 @@ class IssuedSerializer(serializers.ModelSerializer):
         return attrs
 
 class IssuedListSerializer(serializers.ModelSerializer):
+    due_date = serializers.DateTimeField(read_only=True)
+    is_overdue = serializers.BooleanField(read_only=True)
+    accrued_fine = serializers.IntegerField(read_only=True)
+
     class Meta:
         model = Issued
         fields = '__all__'
+        read_only_fields = ('due_date', 'is_overdue', 'accrued_fine')
 
