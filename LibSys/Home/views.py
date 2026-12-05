@@ -1,27 +1,18 @@
-from codecs import lookup
-from django.shortcuts import render, redirect
-from django.views.generic import FormView, View
-from django.contrib.auth.forms import UserCreationForm
-from django.contrib.auth import login, logout
-from django.contrib.auth.views import LoginView, LogoutView
-from django.urls import reverse
-from django.views.generic import TemplateView
-from django.forms.models import BaseModelForm
-from django.http import HttpRequest, HttpResponse, request
-from django.views.generic.list import ListView
-from django.views.generic.detail import DetailView
-from django.views.generic.edit import CreateView, UpdateView, DeleteView, FormView
-from django.urls import reverse_lazy
-from .models import *
 from django.contrib import messages
+from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required, user_passes_test
-from rest_framework import generics
-from .api.serializers import *
-from rest_framework.response import Response
-from rest_framework.views import APIView
-import json
-available_books = []
-issued_books = []
+from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.models import User
+from django.contrib.auth.views import LoginView, LogoutView
+from django.db import transaction
+from django.db.models import Count, Q
+from django.http import HttpRequest, HttpResponse
+from django.shortcuts import redirect, render
+from django.urls import reverse, reverse_lazy
+from django.views.generic import FormView
+from django.views.generic.edit import UpdateView
+
+from .models import Books, Issued
 def Home(request):
     return render(request, 'home.html')
 
@@ -46,9 +37,6 @@ class Registerpage(FormView):
         if user is not None:
             login(self.request, user)
         return super(Registerpage, self).form_valid(form)
-
-from django.db import transaction
-from django.db.models import Count, Q
 
 def dashboard(request: HttpRequest) -> HttpResponse:
     books = Books.objects.annotate(
@@ -186,7 +174,6 @@ def BookReturn(request: HttpRequest, pk: int) -> HttpResponse:
             issued_book.save()
 
             book = Books.objects.select_for_update().get(pk=issued_book.book.pk)
-            # Recompute and update
             active_issues = Issued.objects.filter(book=book, submit=False).count()
             book.available_quantity = book.quantity - active_issues
             book.save()
@@ -199,25 +186,6 @@ def BookReturn(request: HttpRequest, pk: int) -> HttpResponse:
 
     context = {'issued_book': issued_book, 'available_quantity': available_quantity}
     return render(request, 'user/return_book.html', context)
-
-def issued_books_view(request):
-    selected_book = request.GET.get('book', 'all')
-    selected_user = request.GET.get('user', 'all')
-
-    issued_books = Issued.objects.all()
-
-    if selected_book != 'all':
-        issued_books = issued_books.filter(book_id=selected_book)  # Filter by book ID
-
-    if selected_user != 'all':
-        issued_books = issued_books.filter(user_id=selected_user)  # Filter by user ID
-
-    context = {
-        'issued_books': issued_books,
-        'all_books': Books.objects.all(),
-        'all_users': User.objects.all(),
-    }
-    return render(request, 'your_template.html', context)
 
 def stock(request):
     books = Books.objects.all()

@@ -1,12 +1,13 @@
-from re import search
-from rest_framework import generics
-from rest_framework.response import Response
-from .serializers import *
-from Home.models import Books, Issued
-from rest_framework.views import APIView
-from rest_framework.decorators import api_view
 from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework import filters
+from rest_framework import filters, generics
+
+from Home.models import Books, Issued
+from .serializers import (
+    BookListSerializer,
+    BookSerializer,
+    IssuedListSerializer,
+    IssuedSerializer,
+)
 
 
 class BookCreate(generics.ListCreateAPIView):
@@ -23,7 +24,7 @@ class BookList(generics.ListAPIView):
     serializer_class = BookListSerializer
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = {
-        'book_name': ['icontains', 'exact'], # Example of multiple lookups
+        'book_name': ['icontains', 'exact'],
         'author': ['exact'],
         'genre': ['exact'],
     }

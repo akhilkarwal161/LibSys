@@ -17,7 +17,7 @@ develop-eggs/
 *.so
 .venv/
 downloads/
-! .env.example
+!.env.example
 .sqlite3
 .Python
 node_modules/
@@ -31,6 +31,10 @@ eggs/
 var/
 venv/
 *.pyc
+*.py[cod]
+Scripts/
+pyvenv.cfg
+*.exe
 wheels/
 .installed.cfg
 #data

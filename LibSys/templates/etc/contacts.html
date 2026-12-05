@@ -83,7 +83,6 @@
       if ('serviceWorker' in navigator) {
           window.addEventListener('load', () => {
               navigator.serviceWorker.register('{% static "js/sw.js" %}')
-                  .then(reg => console.log('[SW] Service Worker Registered Successfully!'))
                   .catch(err => console.error('[SW] Service Worker Registration Failed:', err));
           });
       }
@@ -116,7 +115,7 @@
   <script>
     document.getElementById("contactForm").addEventListener("submit", (e) => {
         e.preventDefault();
-        alert("OOG BOOG! Message sent successfully to Caveman Chief! Thank you!");
+        alert("Message sent successfully! Thank you.");
         e.target.reset();
     });
   </script>

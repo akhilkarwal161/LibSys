@@ -1,3 +1,4 @@
+import json
 import time
 from playwright.sync_api import sync_playwright
 
@@ -35,7 +36,6 @@ def measure_live_page_load_times():
             
             # Fetch browser performance timing API metrics
             timing = page.evaluate("() => JSON.stringify(window.performance.timing)")
-            import json
             t = json.loads(timing)
             
             navigation_start = t['navigationStart']

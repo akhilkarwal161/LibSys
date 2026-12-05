@@ -1,11 +1,7 @@
+from django.urls import include, path
+
 from . import views
-from django.urls import path
-from . import views
-from django.views.generic import RedirectView
-from .views import *
-from django.contrib.auth.views import LogoutView
-from django.contrib import messages
-from django.urls import include
+from .views import BookUpdateView, CustomlogoutView
 
 urlpatterns = [
     path('api/', include('Home.api.urls')),
@@ -23,7 +19,4 @@ urlpatterns = [
     path('stock/', views.stock, name='books'),
     path('members/', views.members, name='members'),
     path('contacts/', views.contacts, name='contacts'),
-
-
-
 ]
