@@ -77,11 +77,12 @@ jobs:
       # Compare the image built in the pull request with the one in production
       - name: Docker Scout
         id: docker-scout
-        if: ${{ github.event_name == 'pull_request' }}
+        if: ${{ github.event_name == 'pull_request' && env.DOCKER_USER != '' }}
         uses: docker/scout-action@v1
         with:
           command: compare
           image: ${{ steps.meta.outputs.tags }}
+          organization: ${{ env.DOCKER_USER }}
           to-env: production
           ignore-unchanged: true
           only-severities: critical,high

@@ -46,6 +46,7 @@ class LibSysPlaywrightTests(StaticLiveServerTestCase):
             fine=20
         )
         self.context = self.browser.new_context(service_workers="block")
+        self.context.route("**/preload.js*", lambda route: route.abort())
         self.page = self.context.new_page()
 
     def tearDown(self):
